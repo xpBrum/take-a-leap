@@ -13,22 +13,24 @@ const webhookEvents = [];
 const scheduledMessages = [];
 const dataFile = process.env.WHATSAPP_DATA_FILE || path.join(__dirname, 'whatsapp_data.json');
 const appSecret = process.env.WHATSAPP_APP_SECRET || '';
+const appOrigin = process.env.APP_ORIGIN || '';
 let dataStore = {links:{},conversations:{},messages:{},statusUpdates:[],scheduled:[],failures:[]};
 try {
   if (fs.existsSync(dataFile)) dataStore = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
 } catch (error) {
-  dataStore.failures.push({idempotencyKey,studentId:String(payload.recipient?.studentId||''),phone,message,error:error.message,occurredAt:new Date().toISOString()});
-  persistStore();
+  console.error('WhatsApp data store could not be loaded:', error.message);
   dataStore = {links:{},conversations:{},messages:{},statusUpdates:[],scheduled:[],failures:[]};
 }
 function persistStore() {
   fs.writeFileSync(dataFile, JSON.stringify(dataStore, null, 2), 'utf8');
 }
 function authorizedBackendRequest(request) {
-  return !secret || request.headers['x-webhook-secret'] === secret;
+  const supplied = String(request.headers['x-webhook-secret'] || '');
+  if (!secret || !supplied || supplied.length !== secret.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(secret));
 }
 function validMetaSignature(request, body) {
-  if (!appSecret) return true;
+  if (!appSecret) return false;
   const signature = String(request.headers['x-hub-signature-256'] || '');
   const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(body).digest('hex');
   if (signature.length !== expected.length) return false;
@@ -38,7 +40,7 @@ function validMetaSignature(request, body) {
 function json(response, status, payload) {
   response.writeHead(status, {
     'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': '*',
+    ...(appOrigin ? {'Access-Control-Allow-Origin': appOrigin, 'Vary': 'Origin'} : {}),
     'Access-Control-Allow-Headers': 'Content-Type, X-Webhook-Secret',
     'Access-Control-Allow-Methods': 'POST, OPTIONS'
   });
@@ -88,6 +90,7 @@ async function sendWhatsAppMessage(phone, message, attachmentMetadata) {
 }
 
 const server = http.createServer(async (request, response) => {
+  if (request.headers.origin && request.headers.origin !== appOrigin) return json(response, 403, {error:'Origin not allowed'});
   if (request.method === 'OPTIONS') return json(response, 204, {});
   if (request.method === 'POST' && request.url === '/whatsapp/link') {
     if (!authorizedBackendRequest(request)) return json(response, 401, {error:'Invalid webhook secret'});
@@ -107,7 +110,8 @@ const server = http.createServer(async (request, response) => {
   if (request.method === 'GET' && request.url?.startsWith('/whatsapp/webhook')) {
     const url = new URL(request.url, 'http://localhost');
     if (url.searchParams.get('hub.mode') === 'subscribe' &&
-        url.searchParams.get('hub.verify_token') === (process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || '')) {
+        Boolean(process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN) &&
+      url.searchParams.get('hub.verify_token') === process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN) {
       response.writeHead(200, {'Content-Type': 'text/plain'});
       return response.end(url.searchParams.get('hub.challenge') || '');
     }
@@ -118,7 +122,7 @@ const server = http.createServer(async (request, response) => {
     return json(response, 200, {events: webhookEvents.slice(-100),messages:dataStore.messages});
   }
   if (request.method === 'POST' && request.url === '/whatsapp/schedule') {
-    if (secret && request.headers['x-webhook-secret'] !== secret) {
+    if (!authorizedBackendRequest(request)) {
       return json(response, 401, {error: 'Invalid webhook secret'});
     }
     let body = '';
@@ -193,7 +197,7 @@ const server = http.createServer(async (request, response) => {
   if (request.url !== '/whatsapp/send' || request.method !== 'POST') {
     return json(response, 404, {error: 'Endpoint not found'});
   }
-  if (secret && request.headers['x-webhook-secret'] !== secret) {
+  if (!authorizedBackendRequest(request)) {
     return json(response, 401, {error: 'Invalid webhook secret'});
   }
 
