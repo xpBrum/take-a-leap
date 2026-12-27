@@ -3,6 +3,7 @@ import { createAuthClient } from "https://esm.sh/@neon/auth@latest";
 const NEON_AUTH_URL = "https://ep-divine-voice-b6gclj10.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth";
 const authClient = createAuthClient(NEON_AUTH_URL);
 window.takeALeapAuthClient = authClient;
+window.TAKE_A_LEAP_API_URL = "https://take-a-leap-murbpedro1993-1255.vercel.app";
 window.takeALeapNeonUser = null;
 window.takeALeapNeonToken = null;
 window.takeALeapApiRequest = async function (path, options = {}) {
