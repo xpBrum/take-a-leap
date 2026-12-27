@@ -1596,7 +1596,7 @@ function createIsolatedActivityDocument(sourceData,title){
     }
   }
   if(/^<!doctype/i.test(html)||/<html/i.test(html))return addActivityCsp(html);
-  return addActivityCsp('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title||'Atividade')+'</title></head><body>'+html+'</body></html>');
+  return addActivityCsp('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title||'Atividade')+'</title></head><body>'+html+'<script type="module" src="./src/auth-client.js"></script></body></html>');
 }
 function addActivityCsp(html){
   const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' blob:; style-src \'unsafe-inline\' blob: data:; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src \'none\'; frame-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">';
