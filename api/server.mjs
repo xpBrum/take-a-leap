@@ -51,13 +51,7 @@ async function authenticate(req) {
   }
 }
 
-async function loadProfile(userId, createIfMissing = false) {
-  if (createIfMissing) {
-    await pool.query(
-      "INSERT INTO app.profiles (user_id, role) VALUES ($1, 'student') ON CONFLICT (user_id) DO NOTHING",
-      [userId],
-    );
-  }
+async function loadProfile(userId) {
   const result = await pool.query(
     "SELECT user_id, role, display_name, student_id, created_at FROM app.profiles WHERE user_id = $1",
     [userId],
@@ -84,7 +78,8 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (url.pathname === "/api/me") {
-      const profile = await loadProfile(identity.userId, true);
+      const profile = await loadProfile(identity.userId);
+      if (!profile) return send(res, 403, { error: "Application profile not provisioned" }, true);
       return send(res, 200, { profile }, true);
     }
 
