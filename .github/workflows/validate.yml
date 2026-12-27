@@ -1,0 +1,26 @@
+name: Validate Take a Leap
+
+on:
+  push:
+    branches: [migration/neon-pages]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: node --check api/server.mjs
+      - run: node --check whatsapp_backend.js
+      - run: npm run build
+      - name: Verify Pages entry
+        run: test -s dist/index.html
