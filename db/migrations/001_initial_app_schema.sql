@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS app.tenants (
 );
 
 CREATE TABLE IF NOT EXISTS app.profiles (
-  user_id text PRIMARY KEY REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  user_id uuid PRIMARY KEY REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
   tenant_id uuid REFERENCES app.tenants(id) ON DELETE RESTRICT,
   role text NOT NULL DEFAULT 'student' CHECK (role IN ('admin','student')),
   display_name text NOT NULL DEFAULT '',
@@ -25,13 +25,13 @@ CREATE INDEX IF NOT EXISTS profiles_tenant_role_idx ON app.profiles(tenant_id, r
 CREATE TABLE IF NOT EXISTS app.records (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES app.tenants(id) ON DELETE RESTRICT,
-  owner_user_id text REFERENCES app.profiles(user_id) ON DELETE RESTRICT,
+  owner_user_id uuid REFERENCES app.profiles(user_id) ON DELETE RESTRICT,
   record_type text NOT NULL CHECK (record_type IN (
     'student','lesson','material','activity','activity_attempt',
     'booking','financial_entry','document','announcement','setting'
   )),
   data jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(data) = 'object'),
-  created_by text NOT NULL REFERENCES app.profiles(user_id) ON DELETE RESTRICT,
+  created_by uuid NOT NULL REFERENCES app.profiles(user_id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz
@@ -42,7 +42,7 @@ CREATE INDEX IF NOT EXISTS records_owner_type_idx ON app.records(owner_user_id, 
 CREATE TABLE IF NOT EXISTS app.audit_events (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tenant_id uuid NOT NULL REFERENCES app.tenants(id) ON DELETE RESTRICT,
-  actor_user_id text NOT NULL REFERENCES app.profiles(user_id) ON DELETE RESTRICT,
+  actor_user_id uuid NOT NULL REFERENCES app.profiles(user_id) ON DELETE RESTRICT,
   action text NOT NULL,
   resource_type text NOT NULL,
   resource_id uuid,
