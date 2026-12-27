@@ -91,6 +91,65 @@ const server = http.createServer(async (req, res) => {
     const profile = await loadProfile(identity.userId);
     if (!profile) return send(res, 403, { error: "Application profile not provisioned" }, true);
 
+    const isStaff = ["admin", "teacher"].includes(profile.role);
+
+    if (url.pathname === "/api/lessons") {
+      const result = isStaff
+        ? await pool.query(
+            "SELECT id, title, level, content_type, description, content, status, created_at, updated_at FROM app.lessons ORDER BY updated_at DESC LIMIT 200",
+          )
+        : profile.role === "student" && profile.student_id
+          ? await pool.query(
+              "SELECT l.id, l.title, l.level, l.content_type, l.description, l.content, l.status, l.created_at, l.updated_at FROM app.lessons l JOIN app.student_lesson_assignments a ON a.lesson_id = l.id WHERE a.student_id = $1 AND a.status <> 'cancelled' AND l.status = 'published' ORDER BY a.assigned_at DESC LIMIT 200",
+              [profile.student_id],
+            )
+          : null;
+      if (!result) return send(res, 403, { error: "Student profile is not linked" }, true);
+      return send(res, 200, { lessons: result.rows }, true);
+    }
+
+    if (url.pathname === "/api/activities") {
+      const result = isStaff
+        ? await pool.query(
+            "SELECT id, title, level, activity_type, description, content, status, created_at, updated_at FROM app.activities ORDER BY updated_at DESC LIMIT 200",
+          )
+        : profile.role === "student" && profile.student_id
+          ? await pool.query(
+              "SELECT a.id, a.title, a.level, a.activity_type, a.description, a.content, a.status, a.created_at, a.updated_at FROM app.activities a JOIN app.student_activity_assignments sa ON sa.activity_id = a.id WHERE sa.student_id = $1 AND sa.status <> 'cancelled' AND a.status = 'published' ORDER BY sa.assigned_at DESC LIMIT 200",
+              [profile.student_id],
+            )
+          : null;
+      if (!result) return send(res, 403, { error: "Student profile is not linked" }, true);
+      return send(res, 200, { activities: result.rows }, true);
+    }
+
+    if (url.pathname === "/api/lesson-assignments" || url.pathname === "/api/activity-assignments") {
+      const isLesson = url.pathname === "/api/lesson-assignments";
+      const requestedStudent = url.searchParams.get("studentId");
+      let targetStudent = profile.student_id;
+      if (isStaff && requestedStudent) {
+        if (!/^[0-9a-f-]{36}$/i.test(requestedStudent)) {
+          return send(res, 400, { error: "Invalid studentId" }, true);
+        }
+        targetStudent = requestedStudent;
+      } else if (isStaff && !requestedStudent) {
+        const result = await pool.query(
+          isLesson
+            ? "SELECT id, student_id, lesson_id, assigned_by, status, assigned_at, completed_at FROM app.student_lesson_assignments ORDER BY assigned_at DESC LIMIT 500"
+            : "SELECT id, student_id, activity_id, assigned_by, status, due_at, assigned_at FROM app.student_activity_assignments ORDER BY assigned_at DESC LIMIT 500",
+        );
+        return send(res, 200, isLesson ? { assignments: result.rows } : { assignments: result.rows }, true);
+      }
+      if (!targetStudent) return send(res, 403, { error: "Student profile is not linked" }, true);
+      const result = await pool.query(
+        isLesson
+          ? "SELECT id, student_id, lesson_id, assigned_by, status, assigned_at, completed_at FROM app.student_lesson_assignments WHERE student_id = $1 ORDER BY assigned_at DESC LIMIT 200"
+          : "SELECT id, student_id, activity_id, assigned_by, status, due_at, assigned_at FROM app.student_activity_assignments WHERE student_id = $1 ORDER BY assigned_at DESC LIMIT 200",
+        [targetStudent],
+      );
+      return send(res, 200, { assignments: result.rows }, true);
+    }
+
     if (url.pathname === "/api/students") {
       if (!["admin", "teacher"].includes(profile.role)) {
         return send(res, 403, { error: "Forbidden" }, true);
