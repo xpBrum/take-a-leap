@@ -1,0 +1,7 @@
+{
+  "name": "take-a-leap-whatsapp-backend",
+  "private": true,
+  "scripts": {
+    "whatsapp": "node --env-file=.env.whatsapp whatsapp_backend.js"
+  }
+}
