@@ -22,8 +22,8 @@ Set the following variables in the API host's encrypted environment settings (or
 | `PORT` | HTTP port; defaults to 8788 |
 | `APP_ORIGIN` | Exact browser origin, e.g. `https://xpbrum.github.io` |
 | `DATABASE_URL` | Neon development connection string; server-side only |
-| `NEON_AUTH_ISSUER` | Exact issuer expected in Neon Auth access tokens |
-| `NEON_AUTH_JWKS_URL` | JWKS URL returned by Neon Auth for the development branch |
+| `NEON_AUTH_ISSUER` | Exact issuer expected in Neon Auth access tokens; development branch URL is prefilled in `.env.api.example` |
+| `NEON_AUTH_JWKS_URL` | JWKS URL returned by Neon Auth for the development branch; prefilled in `.env.api.example` |
 
 Never place `DATABASE_URL`, database passwords, or private credentials in frontend files or GitHub Pages.
 
