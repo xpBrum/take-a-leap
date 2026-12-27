@@ -1,5 +1,7 @@
 import { defineConfig } from "vite";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const rootFile = fileURLToPath(new URL("./take_a_leap_plataforma_integrada.html", import.meta.url));
 
 export default defineConfig({
   base: "/take-a-leap/",
@@ -7,7 +9,7 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     rollupOptions: {
-      input: { index: resolve(__dirname, "take_a_leap_plataforma_integrada.html") },
+      input: { index: rootFile },
       output: {
         entryFileNames: "assets/[name]-[hash].js",
         chunkFileNames: "assets/[name]-[hash].js",
