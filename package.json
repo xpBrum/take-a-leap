@@ -1,7 +1,16 @@
 {
-  "name": "take-a-leap-whatsapp-backend",
+  "name": "take-a-leap-platform",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
+    "build": "node build.mjs",
     "whatsapp": "node --env-file=.env.whatsapp whatsapp_backend.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }
