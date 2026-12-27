@@ -20,7 +20,7 @@ jobs:
       - run: npm install
       - run: node --check api/server.mjs
       - run: node --check whatsapp_backend.js
-      - run: node --check scripts/build.mjs
+      - run: node --check build.mjs
       - run: npm run build
       - name: Verify Pages entry and bundled auth client
         run: |
