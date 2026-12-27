@@ -104,6 +104,3 @@ CREATE POLICY audit_insert_self ON app.audit_events FOR INSERT
     AND actor_user_id = nullif(current_setting('app.user_id', true), '')::uuid
   );
 
-COMMENT ON SCHEMA app IS 'Take a Leap application data; access only through the authenticated API.';
-COMMENT ON TABLE app.records IS 'Tenant-scoped typed records. Avoid sensitive data unless strictly necessary and legally justified.';
-COMMENT ON TABLE app.audit_events IS 'Append-only application audit trail for access and changes.';
