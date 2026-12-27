@@ -3,7 +3,8 @@ import { createAuthClient } from "https://esm.sh/@neon/auth@latest";
 const NEON_AUTH_URL = "https://ep-divine-voice-b6gclj10.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth";
 const authClient = createAuthClient(NEON_AUTH_URL);
 window.takeALeapAuthClient = authClient;
-window.takeALeapNeonUser = null;\nwindow.neonPendingEmail = "";
+window.takeALeapNeonUser = null;
+window.neonPendingEmail = "";
 
 function showAuthMessage(message, isError = false) {
   window.authError = message;
@@ -91,9 +92,7 @@ window.registerNeonAccount = async function (event) {
     const result = await authClient.signUp.email({ name, email, password });
     if (result.error) throw new Error(result.error.message || "Não foi possível criar a conta.");
     window.neonPendingEmail = email;
-    window.authView = "verify";
-    window.authError = "";
-    window.render();
+    window.setTakeALeapAuthView("verify", "");
   } catch (error) {
     showAuthMessage(error?.message || "Falha ao criar conta.", true);
   } finally {
@@ -109,12 +108,9 @@ window.verifyNeonAccount = async function (event) {
     if (result.error) throw new Error(result.error.message || "Código inválido.");
     const session = await authClient.getSession();
     window.takeALeapNeonUser = session.data?.user || result.data?.user || null;
-    window.authView = "login";
-    window.authError = "E-mail confirmado. Faça login com sua nova conta. A administradora deverá vincular seu perfil e permissões antes do acesso aos dados.";
-    window.render();
+    window.setTakeALeapAuthView("login", "E-mail confirmado. Faça login com sua nova conta. A administradora deverá vincular seu perfil e permissões antes do acesso aos dados.");
   } catch (error) {
-    window.authError = error?.message || "Não foi possível confirmar o e-mail.";
-    window.render();
+    window.setTakeALeapAuthView("verify", error?.message || "Não foi possível confirmar o e-mail.");
   }
 };
 
@@ -125,12 +121,9 @@ window.sendNeonPasswordOtp = async function (event) {
     const result = await authClient.forgetPassword.emailOtp({ email });
     if (result.error) throw new Error(result.error.message || "Não foi possível enviar o código.");
     window.neonPendingEmail = email;
-    window.authView = "reset";
-    window.authError = "Se o endereço estiver cadastrado, o código será enviado.";
-    window.render();
+    window.setTakeALeapAuthView("reset", "Se o endereço estiver cadastrado, o código será enviado.");
   } catch (error) {
-    window.authError = error?.message || "Não foi possível solicitar o código.";
-    window.render();
+    window.setTakeALeapAuthView("forgot", error?.message || "Não foi possível solicitar o código.");
   }
 };
 
@@ -143,15 +136,13 @@ window.completeNeonPasswordReset = async function (event) {
   try {
     const result = await authClient.emailOtp.resetPassword({ email, otp, password });
     if (result.error) throw new Error(result.error.message || "Não foi possível redefinir a senha.");
-    window.authView = "login";
-    window.authError = "Senha redefinida. Entre com sua nova senha.";
-    window.render();
+    window.setTakeALeapAuthView("login", "Senha redefinida. Entre com sua nova senha.");
   } catch (error) {
-    window.authError = error?.message || "Não foi possível redefinir a senha.";
-    window.render();
+    window.setTakeALeapAuthView("reset", error?.message || "Não foi possível redefinir a senha.");
   }
 };
-\n// Check whether an existing Neon session is still valid. This does not grant
+
+// Check whether an existing Neon session is still valid. This does not grant
 // access to the platform data until the API and per-user authorization are live.
 authClient.getSession().then(({ data, error }) => {
   if (!error && data?.user) window.takeALeapNeonUser = data.user;
