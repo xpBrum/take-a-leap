@@ -86,7 +86,7 @@ CREATE POLICY records_tenant_isolation ON app.records FOR ALL
   WITH CHECK (
     tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND (
-      owner_user_id = nullif(current_setting('app.user_id', true), '')
+      owner_user_id = nullif(current_setting('app.user_id', true), '')::uuid
       OR current_setting('app.role', true) = 'admin'
     )
   );
