@@ -7,8 +7,7 @@
   },
   "scripts": {
     "api": "node api/server.mjs",
-    "build": "vite build",
-    "dev": "vite --host 0.0.0.0",
+    "build": "node scripts/build.mjs",
     "whatsapp": "node --env-file=.env.whatsapp whatsapp_backend.js"
   },
   "dependencies": {
