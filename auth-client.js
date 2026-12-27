@@ -3,7 +3,7 @@ import { createAuthClient } from "https://esm.sh/@neon/auth@latest";
 const NEON_AUTH_URL = "https://ep-divine-voice-b6gclj10.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth";
 const authClient = createAuthClient(NEON_AUTH_URL);
 window.takeALeapAuthClient = authClient;
-window.takeALeapNeonUser = null;
+window.takeALeapNeonUser = null;\nwindow.neonPendingEmail = "";
 
 function showAuthMessage(message, isError = false) {
   window.authError = message;
@@ -78,7 +78,80 @@ window.resetPassword = async function (event) {
   }
 };
 
-// Check whether an existing Neon session is still valid. This does not grant
+
+window.registerNeonAccount = async function (event) {
+  event.preventDefault();
+  const values = new FormData(event.target);
+  const name = String(values.get("name") || "").trim();
+  const email = String(values.get("email") || "").trim().toLowerCase();
+  const password = String(values.get("password") || "");
+  const button = event.submitter;
+  if (button) { button.disabled = true; button.textContent = "Criando conta..."; }
+  try {
+    const result = await authClient.signUp.email({ name, email, password });
+    if (result.error) throw new Error(result.error.message || "Não foi possível criar a conta.");
+    window.neonPendingEmail = email;
+    window.authView = "verify";
+    window.authError = "";
+    window.render();
+  } catch (error) {
+    showAuthMessage(error?.message || "Falha ao criar conta.", true);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Criar conta"; }
+  }
+};
+
+window.verifyNeonAccount = async function (event) {
+  event.preventDefault();
+  const otp = String(new FormData(event.target).get("otp") || "").trim();
+  try {
+    const result = await authClient.emailOtp.verifyEmail({ email: window.neonPendingEmail, otp });
+    if (result.error) throw new Error(result.error.message || "Código inválido.");
+    const session = await authClient.getSession();
+    window.takeALeapNeonUser = session.data?.user || result.data?.user || null;
+    window.authView = "login";
+    window.authError = "E-mail confirmado. Faça login com sua nova conta. A administradora deverá vincular seu perfil e permissões antes do acesso aos dados.";
+    window.render();
+  } catch (error) {
+    window.authError = error?.message || "Não foi possível confirmar o e-mail.";
+    window.render();
+  }
+};
+
+window.sendNeonPasswordOtp = async function (event) {
+  event.preventDefault();
+  const email = String(new FormData(event.target).get("email") || "").trim().toLowerCase();
+  try {
+    const result = await authClient.forgetPassword.emailOtp({ email });
+    if (result.error) throw new Error(result.error.message || "Não foi possível enviar o código.");
+    window.neonPendingEmail = email;
+    window.authView = "reset";
+    window.authError = "Se o endereço estiver cadastrado, o código será enviado.";
+    window.render();
+  } catch (error) {
+    window.authError = error?.message || "Não foi possível solicitar o código.";
+    window.render();
+  }
+};
+
+window.completeNeonPasswordReset = async function (event) {
+  event.preventDefault();
+  const values = new FormData(event.target);
+  const email = String(values.get("email") || "").trim().toLowerCase();
+  const otp = String(values.get("otp") || "").trim();
+  const password = String(values.get("password") || "");
+  try {
+    const result = await authClient.emailOtp.resetPassword({ email, otp, password });
+    if (result.error) throw new Error(result.error.message || "Não foi possível redefinir a senha.");
+    window.authView = "login";
+    window.authError = "Senha redefinida. Entre com sua nova senha.";
+    window.render();
+  } catch (error) {
+    window.authError = error?.message || "Não foi possível redefinir a senha.";
+    window.render();
+  }
+};
+\n// Check whether an existing Neon session is still valid. This does not grant
 // access to the platform data until the API and per-user authorization are live.
 authClient.getSession().then(({ data, error }) => {
   if (!error && data?.user) window.takeALeapNeonUser = data.user;
