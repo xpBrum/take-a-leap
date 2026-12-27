@@ -2,7 +2,9 @@
   "name": "take-a-leap-platform",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "api": "node api/server.mjs",
     "build": "vite build",
@@ -10,7 +12,7 @@
     "whatsapp": "node --env-file=.env.whatsapp whatsapp_backend.js"
   },
   "dependencies": {
-    "@neon/auth": "^1.0.0",
+    "@neon/auth": "^0.10.0",
     "jose": "^6.1.3",
     "pg": "^8.16.3"
   },
