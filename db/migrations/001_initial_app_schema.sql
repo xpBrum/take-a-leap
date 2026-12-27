@@ -67,7 +67,7 @@ CREATE POLICY tenant_read_same_tenant ON app.tenants FOR SELECT
 DROP POLICY IF EXISTS profile_read_self_or_admin ON app.profiles;
 CREATE POLICY profile_read_self_or_admin ON app.profiles FOR SELECT
   USING (
-    user_id = nullif(current_setting('app.user_id', true), '')
+    user_id = nullif(current_setting('app.user_id', true), '')::uuid
     OR (
       tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
       AND current_setting('app.role', true) = 'admin'
@@ -79,7 +79,7 @@ CREATE POLICY records_tenant_isolation ON app.records FOR ALL
   USING (
     tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND (
-      owner_user_id = nullif(current_setting('app.user_id', true), '')
+      owner_user_id = nullif(current_setting('app.user_id', true), '')::uuid
       OR current_setting('app.role', true) = 'admin'
     )
   )
@@ -101,7 +101,7 @@ DROP POLICY IF EXISTS audit_insert_self ON app.audit_events;
 CREATE POLICY audit_insert_self ON app.audit_events FOR INSERT
   WITH CHECK (
     tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
-    AND actor_user_id = nullif(current_setting('app.user_id', true), '')
+    AND actor_user_id = nullif(current_setting('app.user_id', true), '')::uuid
   );
 
 COMMENT ON SCHEMA app IS 'Take a Leap application data; access only through the authenticated API.';
