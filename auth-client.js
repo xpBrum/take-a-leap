@@ -4,6 +4,22 @@ const NEON_AUTH_URL = "https://ep-divine-voice-b6gclj10.neonauth.c-2.sa-east-1.a
 const authClient = createAuthClient(NEON_AUTH_URL);
 window.takeALeapAuthClient = authClient;
 window.takeALeapNeonUser = null;
+window.takeALeapNeonToken = null;
+window.takeALeapApiRequest = async function (path, options = {}) {
+  const base = String(window.TAKE_A_LEAP_API_URL || "").replace(/\/$/, "");
+  if (!base) throw new Error("API da plataforma ainda não configurada.");
+  const sessionResult = await authClient.getSession();
+  const token = sessionResult.data?.session?.token;
+  if (!token) throw new Error("Sessão expirada. Entre novamente.");
+  const response = await fetch(`${base}${path}`, {
+    ...options,
+    headers: { ...(options.headers || {}), Authorization: `Bearer ${token}`, ...(options.body ? { "Content-Type": "application/json" } : {}) },
+    cache: "no-store"
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Falha ao consultar a plataforma.");
+  return data;
+};
 window.neonPendingEmail = "";
 
 function showAuthMessage(message, isError = false) {
@@ -33,14 +49,13 @@ window.authenticate = async function (event) {
     const session = await authClient.getSession();
     if (session.error || !session.data?.user) throw new Error("A sessão não foi confirmada pelo Neon.");
     window.takeALeapNeonUser = session.data.user;
-    const role = session.data.user.role || "user";
-    const isAdmin = role === "admin" || (Array.isArray(session.data.user.roles) && session.data.user.roles.includes("admin"));
-    showAuthMessage(
-      isAdmin
-        ? "Autenticação Neon concluída. O acesso administrativo ficará disponível assim que a camada de dados da plataforma for conectada."
-        : "Autenticação Neon concluída. Sua conta precisa ser vinculada ao cadastro de aluno pela administradora antes de acessar os materiais.",
-      false
-    );
+    window.takeALeapNeonToken = session.data.session?.token || null;
+    if (window.TAKE_A_LEAP_API_URL) {
+      const me = await window.takeALeapApiRequest("/api/me");
+      showAuthMessage(`Bem-vindo(a), ${me.user.name || me.user.email}. Perfil: ${me.user.role === "admin" ? "administrador" : "aluno"}.`, false);
+    } else {
+      showAuthMessage("Autenticação concluída. A API segura ainda está sendo configurada; os dados da plataforma permanecem bloqueados.", false);
+    }
     const old = document.querySelector("#neon-session-actions");
     if (old) old.remove();
     const actions = document.createElement("div");
@@ -50,6 +65,7 @@ window.authenticate = async function (event) {
     actions.querySelector("button").addEventListener("click", async () => {
       await authClient.signOut();
       window.takeALeapNeonUser = null;
+      window.takeALeapNeonToken = null;
       window.location.reload();
     });
     document.querySelector(".auth-content")?.appendChild(actions);
@@ -145,5 +161,5 @@ window.completeNeonPasswordReset = async function (event) {
 // Check whether an existing Neon session is still valid. This does not grant
 // access to the platform data until the API and per-user authorization are live.
 authClient.getSession().then(({ data, error }) => {
-  if (!error && data?.user) window.takeALeapNeonUser = data.user;
+  if (!error && data?.user) { window.takeALeapNeonUser = data.user; window.takeALeapNeonToken = data.session?.token || null; }
 }).catch(() => {});
