@@ -1,0 +1,22 @@
+name: Validate Take a Leap API
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/brazil-api]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --ignore-scripts
+      - run: npm run build
+      - name: Check JavaScript syntax
+        run: |
+          find api -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --check auth-client.js
