@@ -39,6 +39,9 @@ npm run api
 - `GET /api/me`: validates a Neon Auth bearer token and returns/creates a basic application profile. New profiles receive the least-privileged `student` role.
 - `GET /api/students`: administrator/teacher only.
 - `GET /api/students/:uuid`: administrator/teacher, or the student linked to that exact record.
+- `GET /api/lessons`: staff can list content; students receive only published lessons assigned to their linked student record.
+- `GET /api/activities`: staff can list content; students receive only published activities assigned to their linked student record.
+- `GET /api/lesson-assignments` and `GET /api/activity-assignments`: students receive only their own assignments; staff can list all or filter with `?studentId=<uuid>`.
 
 The API verifies JWT signatures using Neon Auth JWKS and checks the issuer. It does not trust a role or user ID supplied by the browser.
 
@@ -58,7 +61,7 @@ Do not use an email address as `user_id`; it must be the immutable user ID from 
 ## Important gaps before production
 
 1. The existing HTML still authenticates against hard-coded demo users, writes passwords to browser-side data, and uses localStorage/sessionStorage. Its login and data layer have not yet been switched to this API.
-2. The current endpoints are read-only. Student creation, profile linking, lessons, materials, activities, submissions, progress, scheduling, financial data, audit events, and WhatsApp workflows still need explicit schemas and authorization rules.
+2. The current endpoints are read-only. Student creation, profile linking, assignment creation, submissions, progress updates, scheduling, financial data, audit events, and WhatsApp workflows still need write routes and explicit authorization rules.
 3. The first administrator must be provisioned out-of-band; no self-service role escalation exists.
 4. The current Neon Auth email sender is shared. Configure custom SMTP before production use.
 5. Neon Managed Auth does not currently provide MFA. If MFA is mandatory, select and validate an alternative auth architecture before release.
@@ -66,4 +69,4 @@ Do not use an email address as `user_id`; it must be the immutable user ID from 
 
 ## Development-only database migration
 
-The initial schema is in `db/migrations/0001_identity_profiles.sql` and has been applied to the Neon `development` branch only. Production has not been changed.
+The initial schemas are in `db/migrations/0001_identity_profiles.sql` and `db/migrations/0002_learning_content.sql`; both have been applied to the Neon `development` branch only. Production has not been changed.
