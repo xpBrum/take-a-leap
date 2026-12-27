@@ -1,0 +1,25 @@
+# Local environment files
+.env
+.env.*
+!.env.whatsapp.example
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+
+# Local WhatsApp persistence and logs
+whatsapp_data.json
+*.log
+logs/
+
+# Local editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.bak
