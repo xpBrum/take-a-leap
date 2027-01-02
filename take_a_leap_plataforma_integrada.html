@@ -3112,8 +3112,9 @@ function settings(){
   const rules=card(`<h2>Regras de agendamento</h2><div class="field"><label>Antecedência mínima para reagendamento</label><p class="muted-line">12 horas antes do início da aula. Esta regra é aplicada automaticamente para todos os alunos.</p></div><div class="field"><label>Notificação antes da aula</label><select onchange="db.settings.reminder=this.value;save()"><option value="30">30 minutos</option><option value="60" ${db.settings.reminder==='60'?'selected':''}>1 hora</option><option value="120">2 horas</option></select></div><div class="field"><label>Link padrão de videoconferência</label><input value="${esc(db.settings.meeting)}" oninput="db.settings.meeting=this.value;save()"></div><div class="notice">Os dados e usuários são armazenados somente neste navegador neste protótipo.</div>`);
   const account=card(`<h2>Conta e dados</h2><p class="muted-line">Gerencie sua sessão atual e os dados locais usados nesta demonstração.</p><div class="settings-actions">${btn('Restaurar dados de demonstração',"if(confirm('Apagar os dados locais deste protótipo?')){db=structuredClone(initial);save();logout();}",'light')}${btn('Sair da conta','logout()','light')}</div>`);
   const whatsapp=card(`<h2>Integração com WhatsApp Business Platform</h2><p class="muted-line">Configure um backend autorizado ou provedor compatível. Os credenciais da Meta/WhatsApp devem ficar somente no servidor, nunca neste navegador.</p><div class="notice">A plataforma envia os eventos ao endpoint de backend automaticamente. A Teacher não precisa estar conectada. O backend deve enviar pela API oficial e devolver o identificador da mensagem.</div><form class="form-grid" onsubmit="saveWhatsAppIntegration(event)"><div class="field"><label><input class="check" name="authorized" type="checkbox" ${db.settings.whatsapp?.authorized?'checked':''}> Integração ativa e autorizada</label></div><div class="field"><label>Provedor</label><select name="provider"><option ${db.settings.whatsapp?.provider==='WhatsApp Business Platform'?'selected':''}>WhatsApp Business Platform</option><option ${db.settings.whatsapp?.provider!=='WhatsApp Business Platform'?'selected':''}>Provedor autorizado / provedor próprio</option></select></div><div class="field"><label>Telefone da administradora</label><input name="adminPhone" inputmode="numeric" value="${esc(db.settings.whatsapp?.adminPhone||ADMIN_WHATSAPP_NUMBER)}" placeholder="Ex.: 5521971911870"></div><div class="field"><label>URL segura do backend</label><input name="webhookUrl" type="url" value="${esc(db.settings.whatsapp?.webhookUrl||'')}" placeholder="https://api.seudominio.com/whatsapp/send"></div><div class="field"><label>Segredo do webhook</label><input name="webhookSecret" type="password" value="${esc(db.settings.whatsapp?.webhookSecret||'')}" placeholder="X-Webhook-Secret"></div><div class="field"><label>Limite de tentativas</label><select name="retryLimit">${[1,2,3,4,5,6,7,8,9,10].map(value=>`<option value="${value}" ${Number(db.settings.whatsapp?.retryLimit||3)==value?'selected':''}>${value}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><button class="btn" type="submit">Salvar integração</button></div></form><p class="small muted">Contrato do backend: POST JSON com idempotencyKey, notificationType, recipient e message. Resposta esperada: provider, messageId e status. A plataforma registra tentativas, falhas e reprocessamento manual.</p>`);
-  const sections=[['rules','Regras de agendamento','▦'],['users','Usuários da plataforma','♧'],['history','Histórico permanente','◷'],['whatsapp','WhatsApp','✆'],['account','Conta e dados','⚙']];
-  let body=settingsTab==='users'?userSection:settingsTab==='account'?account:settingsTab==='whatsapp'?whatsapp+whatsappNotificationLogHtml():settingsTab==='history'&&isAdministratorSession()?permanentAuditPanel('','Histórico permanente de todos os alunos'):rules;
+  const calendarIntegrations=calendarIntegrationSettingsHtml();
+  const sections=[['rules','Regras de agendamento','▦'],['users','Usuários da plataforma','♧'],['calendars','Agendas externas','◷'],['history','Histórico permanente','◷'],['whatsapp','WhatsApp','✆'],['account','Conta e dados','⚙']];
+  let body=settingsTab==='users'?userSection:settingsTab==='account'?account:settingsTab==='calendars'?calendarIntegrations:settingsTab==='whatsapp'?whatsapp+whatsappNotificationLogHtml():settingsTab==='history'&&isAdministratorSession()?permanentAuditPanel('','Histórico permanente de todos os alunos'):rules;
   return head('Configurações','Preferências, regras da plataforma e acessos.')+`<div class="settings-nav">${sections.map(([id,title,icon])=>`<button class="${settingsTab===id?'active':''}" onclick="settingsTab='${id}';render()"><span>${icon}</span>${title}</button>`).join('')}</div>${body}`;
 }
 function createPlatformUser(e){
@@ -3625,6 +3626,7 @@ if(!db.settings||typeof db.settings!=='object')db.settings={};
 if(!db.settings.whatsapp||typeof db.settings.whatsapp!=='object'){
   db.settings.whatsapp={authorized:false,provider:'WhatsApp Business Platform',webhookUrl:'',adminPhone:'5521971911870',webhookSecret:'',retryLimit:3};
 }
+ensureCalendarIntegrations();
 if(!db.studentNotifications.length){
   const now=new Date();
   const ago=(hours)=>new Date(now.getTime()-hours*60*60*1000).toISOString();
@@ -6526,6 +6528,94 @@ function studentNotificationBellHtml(){
   const panel=studentNotificationPanelOpen?`<div class="notification-popover" role="dialog" aria-label="Notificações"><div class="notification-popover-header"><h3>Notificações</h3><div class="mini-actions">${count?`<button type="button" onclick="markAllStudentNotificationsRead()">Marcar todas como lidas</button>`:''}<button type="button" onclick="studentNotificationPanelOpen=false;activeStudentNotificationId=null;render()" aria-label="Fechar">×</button></div></div>${detail}<div class="notification-popover-list">${items||'<div class="notification-popover-empty">Nenhuma notificação registrada.</div>'}</div></div>`:'';
   return `<div class="notification-wrapper"><button class="notification-bell" type="button" aria-label="Notificações${count?`, ${count} não lidas`:''}" title="Central de Notificações" onclick="studentNotificationPanelOpen=!studentNotificationPanelOpen;render()">🔔${count?'<span class="notification-bell-dot"></span>':''}</button>${panel}</div>`;
 }
+function ensureCalendarIntegrations(){
+  if(!db.settings.calendarIntegrations||typeof db.settings.calendarIntegrations!=='object')db.settings.calendarIntegrations={};
+  const integrations=db.settings.calendarIntegrations;
+  if(!integrations.google||typeof integrations.google!=='object')integrations.google={enabled:false,url:'',account:'',lastSync:'',eventCount:0};
+  if(!integrations.icloud||typeof integrations.icloud!=='object')integrations.icloud={enabled:false,url:'',account:'',lastSync:'',eventCount:0};
+  if(!Array.isArray(db.externalCalendarEvents))db.externalCalendarEvents=[];
+}
+function calendarIntegrationSettingsHtml(){
+  ensureCalendarIntegrations();
+  const google=db.settings.calendarIntegrations.google,icloud=db.settings.calendarIntegrations.icloud;
+  const externalCount=db.externalCalendarEvents.length;
+  const googleCard=card(`<h2>Google Agenda</h2><p class="muted-line">${google.enabled?'Conectada':'Não conectada'}${google.lastSync?` · última sincronização: ${esc(fmtDate(String(google.lastSync).slice(0,10)))} ${esc(String(google.lastSync).slice(11,16))}`:''}</p><form class="form-grid" onsubmit="saveCalendarIntegration(event,'google')"><div class="field"><label><input class="check" name="enabled" type="checkbox" ${google.enabled?'checked':''}> Integração ativa</label></div><div class="field"><label>Conta ou identificador</label><input name="account" value="${esc(google.account||'')}" placeholder="empresa@seudominio.com"></div><div class="field" style="grid-column:1/-1"><label>URL pública iCalendar (.ics)</label><input name="url" type="url" value="${esc(google.url||'')}" placeholder="https://calendar.google.com/calendar/ical/.../public/basic.ics"></div><div class="field"><label>&nbsp;</label><div class="mini-actions"><button class="btn" type="submit">Salvar Google Agenda</button>${google.url?`<button class="btn ochre" type="button" onclick="syncCalendarUrl('google')">Sincronizar agora</button>`:''}</div></div></form><div class="field"><label>Importar arquivo .ics do Google Agenda</label><input type="file" accept=".ics,text/calendar" onchange="importCalendarFile(event,'google')"></div>`);
+  const icloudCard=card(`<h2>Apple iCloud Agenda</h2><p class="muted-line">${icloud.enabled?'Conectada':'Não conectada'}${icloud.lastSync?` · última sincronização: ${esc(fmtDate(String(icloud.lastSync).slice(0,10)))} ${esc(String(icloud.lastSync).slice(11,16))}`:''}</p><form class="form-grid" onsubmit="saveCalendarIntegration(event,'icloud')"><div class="field"><label><input class="check" name="enabled" type="checkbox" ${icloud.enabled?'checked':''}> Integração ativa</label></div><div class="field"><label>Conta Apple / responsável</label><input name="account" value="${esc(icloud.account||'')}" placeholder="nome@icloud.com"></div><div class="field" style="grid-column:1/-1"><label>URL pública iCalendar (.ics)</label><input name="url" type="url" value="${esc(icloud.url||'')}" placeholder="https://pXX-caldav.icloud.com/published/2/..."></div><div class="field"><label>&nbsp;</label><div class="mini-actions"><button class="btn" type="submit">Salvar iCloud Agenda</button>${icloud.url?`<button class="btn ochre" type="button" onclick="syncCalendarUrl('icloud')">Sincronizar agora</button>`:''}</div></div></form><div class="field"><label>Importar arquivo .ics da Agenda iCloud</label><input type="file" accept=".ics,text/calendar" onchange="importCalendarFile(event,'icloud')"></div>`);
+  return `<div class="feature-grid">${googleCard}${icloudCard}</div><div style="margin-top:15px">${card(`<div class="flex-between"><h2>Eventos externos na plataforma</h2><span class="pill">${externalCount} evento(s)</span></div><p class="muted-line">Os compromissos sincronizados aparecem na Agenda, podem bloquear horários e não são convertidos em aulas sem confirmação da administradora.</p>${externalCount?`<div class="mini-actions">${btn('Remover eventos externos',"removeExternalCalendarEvents()",'light tiny')}</div>`:''}`)}</div><div class="notice" style="margin-top:15px">A sincronização segura com contas privadas exige OAuth e credenciais no backend. Neste protótipo, use uma agenda publicada ou um arquivo .ics exportado. Nunca coloque senhas ou tokens no navegador.</div>`;
+}
+function saveCalendarIntegration(formEvent,provider){
+  formEvent.preventDefault();
+  if(!isAdministratorSession())return;
+  ensureCalendarIntegrations();
+  const form=new FormData(formEvent.target),integration=db.settings.calendarIntegrations[provider];
+  integration.enabled=form.get('enabled')==='on';
+  integration.account=String(form.get('account')||'').trim();
+  integration.url=String(form.get('url')||'').trim();
+  save();render();notify(integration.enabled?'Integração salva e pronta para sincronização.':'Integração desativada.');
+}
+function parseICS(text,provider){
+  if(!text||typeof text!=='string')return [];
+  const unfolded=text.replace(/\r\n[ \t]/g,'').replace(/\r/g,'\n').split('\n');
+  let event=null;const events=[];
+  for(const line of unfolded){
+    if(line==='BEGIN:VEVENT'){event={};continue}
+    if(line==='END:VEVENT'){if(event?.uid||event?.summary||event?.dtstart)events.push(event);event=null;continue}
+    if(!event)continue;
+    const separator=line.indexOf(':');if(separator<0)continue;
+    const rawKey=line.slice(0,separator),value=line.slice(separator+1),key=rawKey.split(';')[0].toUpperCase();
+    if(key==='UID')event.uid=value;
+    if(key==='SUMMARY')event.summary=value.replace(/\\[nN]/g,' ').replace(/\\,/g,',').replace(/\\;/g,';');
+    if(key==='LOCATION')event.location=value.replace(/\\[nN]/g,' ').replace(/\\,/g,',');
+    if(key==='DTSTART')event.dtstart=value;
+    if(key==='DTEND')event.dtend=value;
+  }
+  return events.map((event,index)=>{
+    const start=parseICSDate(event.dtstart),end=parseICSDate(event.dtend);
+    if(!start.date)return null;
+    return {id:`external-${provider}-${event.uid||index}-${start.date}-${start.time||''}`,source:provider,uid:event.uid||'',title:event.summary||'Compromisso externo',location:event.location||'',date:start.date,time:start.time||'09:00',endTime:end.time||'',allDay:Boolean(event.dtstart&&!/T/.test(event.dtstart))};
+  }).filter(Boolean);
+}
+function parseICSDate(value){
+  const cleaned=String(value||'').trim(),match=cleaned.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?/);
+  if(!match)return {};
+  return {date:`${match[1]}-${match[2]}-${match[3]}`,time:match[4]?`${match[4]}:${match[5]||'00'}`:''};
+}
+function importCalendarFile(changeEvent,provider){
+  if(!isAdministratorSession())return;
+  const file=changeEvent.target.files?.[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>mergeExternalCalendarEvents(String(reader.result||''),provider);
+  reader.onerror=()=>notify('Não foi possível ler o arquivo da agenda.');
+  reader.readAsText(file);
+}
+async function syncCalendarUrl(provider){
+  if(!isAdministratorSession())return;
+  ensureCalendarIntegrations();
+  const url=db.settings.calendarIntegrations[provider].url;
+  if(!url)return notify('Informe a URL iCalendar primeiro.');
+  try{
+    const response=await fetch(url);if(!response.ok)throw new Error(`HTTP ${response.status}`);
+    mergeExternalCalendarEvents(await response.text(),provider);
+  }catch(error){notify('Não foi possível acessar a URL. Use o arquivo .ics ou publique o calendário; o navegador pode bloquear por CORS.')}
+}
+function mergeExternalCalendarEvents(text,provider){
+  ensureCalendarIntegrations();
+  const imported=parseICS(text,provider);
+  db.externalCalendarEvents=(db.externalCalendarEvents||[]).filter(event=>event.source!==provider).concat(imported);
+  const integration=db.settings.calendarIntegrations[provider];
+  integration.enabled=true;integration.lastSync=new Date().toISOString();integration.eventCount=imported.length;
+  save();notify(`${imported.length} compromisso(s) ${provider==='google'?'do Google Agenda':'do iCloud'} sincronizado(s).`);render();
+}
+function removeExternalCalendarEvents(){
+  if(!isAdministratorSession())return;
+  if(!confirm('Remover todos os compromissos externos sincronizados da agenda?'))return;
+  db.externalCalendarEvents=[];
+  if(db.settings.calendarIntegrations){db.settings.calendarIntegrations.google.eventCount=0;db.settings.calendarIntegrations.icloud.eventCount=0}
+  save();notify('Eventos externos removidos.');render();
+}
+function externalCalendarEventsForDate(date){
+  return (db.externalCalendarEvents||[]).filter(event=>event.date===date).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
+}
 function saveWhatsAppIntegration(formEvent){
   formEvent.preventDefault();
   if(!isAdministratorSession())return;
@@ -6624,6 +6714,15 @@ function nextClassConflict(date,time,duration=60,ignoreId=null){
   for(const interval of (availability.intervals||[])){
     const intervalStart=nextClassStart(date,interval.start),intervalEnd=nextClassStart(date,interval.end);
     if(intervalStart&&intervalEnd&&start.getTime()<intervalEnd.getTime()&&end>intervalStart.getTime())return true;
+  }
+  ensureCalendarIntegrations();
+  for(const external of externalCalendarEventsForDate(date)){
+    if(external.allDay)return true;
+    const externalStart=nextClassStart(date,external.time);
+    if(!externalStart)continue;
+    const externalEnd=external.endTime?nextClassStart(date,external.endTime):null;
+    const externalEndMs=externalEnd?externalEnd.getTime():externalStart.getTime()+60*60000;
+    if(start.getTime()<externalEndMs&&end>externalStart.getTime())return true;
   }
   return db.events.some(event=>{
     if(!nextClassIsActive(event)||String(event.id)===String(ignoreId))return false;
@@ -7020,6 +7119,12 @@ agenda=function(){
   db.events=visibleEvents;
   let html;
   try{html=originalAgendaForEvolution()}finally{db.events=allEvents}
+  ensureCalendarIntegrations();
+  const externalEvents=externalCalendarEventsForDate(selectedDate);
+  if(externalEvents.length){
+    const externalHtml=`<div class="section-title"><h2>Compromissos externos</h2><span class="pill">${externalEvents.length}</span></div>${externalEvents.map(event=>`<div class="slot-row"><span class="slot-time">${esc(event.allDay?'Dia inteiro':event.time)}</span><div class="slot-info"><strong>${esc(event.title)}</strong><span class="small muted">${esc(event.source==='google'?'Google Agenda':'iCloud Agenda')}${event.location?' · '+esc(event.location):''}${event.endTime?' · até '+esc(event.endTime):''}</span></div></div>`).join('')}`;
+    html=html.replace('Os horários e aulas são exemplos salvos neste navegador. A agenda ainda não está sincronizada ao Google Calendar.',externalHtml+'Os horários e aulas são exemplos salvos neste navegador.');
+  }
   if(mode!=='teacher'){
     html=html.replace('Os horários e aulas são exemplos salvos neste navegador. A agenda ainda não está sincronizada ao Google Calendar.','As aulas desta agenda alimentam o histórico pedagógico e a aba Meu Registro.');
     const dateObj=new Date(`${selectedDate}T12:00:00`),weekend=[0,6].includes(dateObj.getDay());
